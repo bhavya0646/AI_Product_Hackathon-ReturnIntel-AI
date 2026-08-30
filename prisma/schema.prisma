@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  ANALYST
+}
+
+enum ReturnStatus {
+  PENDING
+  PROCESSED
+  MANUAL_REVIEW
+  REJECTED
+}
+
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum RecommendationStatus {
+  OPEN
+  IMPLEMENTED
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String
+  role          UserRole @default(ANALYST)
+  createdAt     DateTime @default(now())
+}
+
+model Product {
+  id           String         @id @default(uuid())
+  sku          String         @unique
+  name         String
+  category     String
+  price        Float
+  description  String
+  returns      Return[]
+  risk         ProductRisk?
+  recommendations Recommendation[]
+  createdAt    DateTime @default(now())
+}
+
+model Order {
+  id           String   @id @default(uuid())
+  orderNumber  String   @unique
+  customerId   String
+  orderDate    DateTime @default(now())
+  totalAmount  Float
+  returns      Return[]
+}
+
+model Return {
+  id              String       @id @default(uuid())
+  orderId         String
+  order           Order        @relation(fields: [orderId], references: [id])
+  productId       String
+  product        Product      @relation(fields: [productId], references: [id])
+  returnDate     DateTime     @default(now())
+  status          ReturnStatus @default(PENDING)
+  customerComment String
+  returnReasonRaw String?
+  aiAnalysis      AIAnalysis?
+  createdAt       DateTime     @default(now())
+}
+
+model AIAnalysis {
+  id              String    @id @default(uuid())
+  returnId        String    @unique
+  return          Return    @relation(fields: [returnId], references: [id])
+  primaryReason   String
+  secondaryReason String?
+  sentiment       Sentiment
+  confidenceScore Float
+  keywords        String    // Stored as comma-separated or JSON string for SQLite
+  explanation     String
+  processedAt     DateTime  @default(now())
+}
+
+model ProductRisk {
+  id            String   @id @default(uuid())
+  productId     String   @unique
+  product       Product  @relation(fields: [productId], references: [id])
+  riskScore     Int      // 0, 1, 2, 3
+  returnRate    Float
+  severityIndex Float
+  volume        Int
+  lastUpdated   DateTime @default(now())
+}
+
+model Recommendation {
+  id                String               @id @default(uuid())
+  productId         String
+  product           Product              @relation(fields: [productId], references: [id])
+  recommendationText String
+  priority          Priority             @default(MEDIUM)
+  status            RecommendationStatus @default(OPEN)
+  createdAt         DateTime             @default(now())
+}
